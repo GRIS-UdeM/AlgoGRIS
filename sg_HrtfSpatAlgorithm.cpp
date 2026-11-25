@@ -387,9 +387,13 @@ void HrtfSpatAlgorithm::configureSAF()
         mSecondStereoBuffer.clear();
     }
 
-    // Set position of speakers for binaural rendering
-    auto gainAdjust{ std::sqrt(mNumSpksToConvert) };
-    gainAdjust = gainAdjust == 0 ? 1.0f : gainAdjust;
+    // Set position of speakers for binaural rendering.
+    // Each binauraliser scales its output by 1/sqrt(its number of sources): compensate per handle so that every
+    // speaker ends up at unity gain, whatever the split between the first and second binauraliser.
+    auto const firstGainAdjust{ mNumSpksForFirstSafHBin > 0 ? std::sqrt(static_cast<float>(mNumSpksForFirstSafHBin))
+                                                            : 1.0f };
+    auto const secondGainAdjust{ mNumSpksForSecondSafHBin > 0 ? std::sqrt(static_cast<float>(mNumSpksForSecondSafHBin))
+                                                              : 1.0f };
     int spkChan2SAFIndex{};
     for (auto const & speaker : mSpeakerSetup.speakers) {
         float azi = speaker.value->position.getPolar().azimuth.getAsRadians() - (PI.get() / 2);
@@ -406,13 +410,13 @@ void HrtfSpatAlgorithm::configureSAF()
             binauraliser_setSourceAzi_deg(mSafFirstHBin, spkChan2SAFIndex, azi);
             binauraliser_setSourceElev_deg(mSafFirstHBin, spkChan2SAFIndex, elev);
             binauraliserNF_setSourceDist_m(mSafFirstHBin, spkChan2SAFIndex, distance);
-            binauraliser_setSourceGain(mSafFirstHBin, spkChan2SAFIndex, static_cast<float>(gainAdjust));
+            binauraliser_setSourceGain(mSafFirstHBin, spkChan2SAFIndex, firstGainAdjust);
         } else {
             auto const index{ spkChan2SAFIndex - mNumSpksForFirstSafHBin };
             binauraliser_setSourceAzi_deg(mSafSecondHBin, index, azi);
             binauraliser_setSourceElev_deg(mSafSecondHBin, index, elev);
             binauraliserNF_setSourceDist_m(mSafSecondHBin, index, distance);
-            binauraliser_setSourceGain(mSafSecondHBin, index, static_cast<float>(gainAdjust));
+            binauraliser_setSourceGain(mSafSecondHBin, index, secondGainAdjust);
         }
         spkChan2SAFIndex++;
     }
